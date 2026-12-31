@@ -1,0 +1,15 @@
+{
+  "name": "pleroma-infomatrix-2027",
+  "version": "1.0.0",
+  "description": "Pleroma: Smart AR HUD, Local AI Frame-Quality & Neural OCR Diagnostics, and Blind 'Second Sight' Human-in-the-Loop Verification (INFOMATRIX 2027 Section A1)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "benchmark": "node eval/generate_and_benchmark.mjs"
+  },
+  "dependencies": {
+    "jpeg-js": "^0.4.4",
+    "pngjs": "^7.0.0",
+    "tesseract.js": "^5.1.1"
+  }
+}

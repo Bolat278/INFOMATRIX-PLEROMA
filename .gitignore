@@ -1,0 +1,6 @@
+node_modules/
+demo.sqlite
+eval/dataset/
+.DS_Store
+Thumbs.db
+*.log

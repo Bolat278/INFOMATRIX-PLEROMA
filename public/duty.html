@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pleroma — Second Sight Console</title>
+<style>
+  :root {
+    --bg: #0a0c0e;
+    --surface: #101317;
+    --border: #1f252d;
+    --border-strong: #2e3743;
+    --text: #eef2f6;
+    --muted: #7a8694;
+    --dim: #4c5663;
+    --ok: #38d9a9;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --mono: "JetBrains Mono", Consolas, "Cascadia Code", ui-monospace, monospace;
+    --sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font: 13.5px/1.45 var(--sans); font-variant-numeric: tabular-nums;
+    min-height: 100vh; -webkit-font-smoothing: antialiased;
+  }
+  header {
+    height: 46px; background: #0d1014; border-bottom: 1px solid var(--border);
+    padding: 0 20px; display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand-wrap { display: flex; align-items: center; gap: 12px; }
+  .mark { width: 14px; height: 14px; border: 1.5px solid var(--text); position: relative; }
+  .mark::after { content: ""; position: absolute; inset: 3px; background: var(--text); }
+  .brand { font: 700 12px/1 var(--mono); letter-spacing: 0.16em; }
+  .sys-pill { display: inline-flex; align-items: center; gap: 6px; font: 600 10.5px/1 var(--mono); letter-spacing: 0.1em; color: var(--muted); border-left: 1px solid var(--border); padding-left: 12px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+
+  nav { display: flex; height: 46px; }
+  nav a {
+    display: inline-flex; align-items: center; padding: 0 16px; height: 46px;
+    text-decoration: none; font: 600 11.5px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 2px solid transparent;
+  }
+  nav a:hover { color: var(--text); }
+  nav a.active { color: var(--text); border-bottom-color: var(--text); }
+
+  main { max-width: 1240px; margin: 0 auto; padding: 26px 24px 48px; }
+  .toolbar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+    padding-bottom: 18px; margin-bottom: 20px; border-bottom: 1px solid var(--border);
+  }
+  .label { font: 600 10.5px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 6px 0 0 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+
+  .toggle {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    padding: 9px 14px; cursor: pointer;
+    font: 600 11.5px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .toggle input { accent-color: var(--warn); width: 14px; height: 14px; margin: 0; }
+
+  .queue { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+  .ticket {
+    background: var(--surface);
+    border: 1px solid var(--border); border-top: 0;
+    border-left: 2px solid var(--dim);
+    padding: 18px 20px;
+    display: grid; grid-template-columns: 200px 1fr 250px; gap: 20px; align-items: center;
+  }
+  @media (max-width: 820px) { .ticket { grid-template-columns: 1fr; } }
+  .ticket.pending { border-left-color: var(--warn); }
+  .ticket.confirmed { border-left-color: var(--ok); opacity: 0.72; }
+  .ticket.rejected { border-left-color: var(--err); opacity: 0.72; }
+
+  .thumb {
+    height: 112px; background: #07090b; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: contain; }
+
+  .t-id { font: 600 11px/1 var(--mono); color: var(--muted); letter-spacing: 0.08em; }
+  .t-name { font-size: 18px; font-weight: 600; margin: 5px 0 4px 0; }
+  .t-note { font-size: 13px; color: #9eaab7; }
+
+  .mask-tag {
+    display: inline-block; margin-top: 10px; padding: 5px 9px;
+    font: 700 10.5px/1 var(--mono); letter-spacing: 0.09em; text-transform: uppercase;
+    border: 1px solid rgba(245, 158, 11, 0.4); color: var(--warn); background: rgba(245, 158, 11, 0.06);
+  }
+  .vis-tag {
+    display: inline-block; margin-top: 10px; padding: 5px 9px;
+    font: 700 10.5px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    border: 1px solid rgba(56, 217, 169, 0.4); color: var(--ok); background: rgba(56, 217, 169, 0.06);
+  }
+
+  .note-in {
+    width: 100%; height: 34px; padding: 0 10px; margin-bottom: 8px;
+    background: #07090b; color: var(--text); border: 1px solid var(--border-strong);
+    font: 500 12px/1 var(--sans); outline: none;
+  }
+  .note-in:focus { border-color: var(--text); }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn-ok, .btn-no {
+    height: 34px; font: 700 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; border-radius: 2px;
+  }
+  .btn-ok { background: var(--text); color: var(--bg); border: 1px solid var(--text); }
+  .btn-ok:hover { background: #ffffff; }
+  .btn-no { background: transparent; color: var(--err); border: 1px solid rgba(239, 68, 68, 0.55); }
+  .btn-no:hover { background: rgba(239, 68, 68, 0.12); }
+
+  .empty {
+    background: var(--surface); border: 1px solid var(--border); padding: 36px;
+    text-align: center; font: 500 12px/1.6 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-wrap">
+    <div class="mark"></div>
+    <span class="brand">PLEROMA // DUTY</span>
+    <span class="sys-pill"><span class="dot"></span>SECOND SIGHT QUEUE</span>
+  </div>
+  <nav>
+    <a href="/">01 / HUD</a>
+    <a href="/duty" class="active">02 / Second Sight</a>
+    <a href="/eval">03 / Eval &amp; Audit</a>
+  </nav>
+</header>
+
+<main>
+  <div class="toolbar">
+    <div>
+      <div class="label">Human-in-the-Loop Independent Review</div>
+      <h1>Очередь независимой сверки («Второй взгляд»)</h1>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" id="blindToggle" checked onchange="loadQueue()">
+      Blind Mode · Скрывать % ИИ на сервере
+    </label>
+  </div>
+
+  <div id="queueBox" class="queue"></div>
+</main>
+
+<script>
+async function loadQueue() {
+  const blind = document.getElementById('blindToggle').checked ? '1' : '0';
+  const res = await fetch('/api/duty/queue?blind=' + blind);
+  const data = await res.json();
+  const box = document.getElementById('queueBox');
+
+  if (!data.tickets.length) {
+    box.innerHTML = '<div class="empty">Queue empty — submit a verification request from 01 / HUD</div>';
+    return;
+  }
+
+  box.innerHTML = data.tickets.map(t => {
+    const cls = t.status.toLowerCase();
+    const scoreBlock = t.blindModeActive
+      ? '<div class="mask-tag">AI SCORE &amp; PATROL GUESS: [MASKED SERVER-SIDE]</div>'
+      : '<div class="vis-tag">A/B VISIBLE · AI ' + Math.round((t.aiConfidence || 0) * 100) + '% · ' + (t.patrolGuess || '') + '</div>';
+
+    const actionHtml = t.status === 'PENDING'
+      ? `<input class="note-in" id="note-${t.id}" placeholder="Комментарий сверки (опционально)">
+         <div class="actions">
+           <button class="btn-ok" onclick="decide(${t.id},'CONFIRMED')">Confirm</button>
+           <button class="btn-no" onclick="decide(${t.id},'REJECTED')">Reject</button>
+         </div>`
+      : `<div style="font:700 12px/1 var(--mono);letter-spacing:0.1em;color:${t.status === 'CONFIRMED' ? 'var(--ok)' : 'var(--err)'};">VERDICT: ${t.status}</div>
+         <div style="font:500 11.5px/1.4 var(--mono);color:var(--muted);margin-top:6px;">${t.reviewMs ?? 0} ms${t.dutyNote ? ' · ' + t.dutyNote : ''}</div>`;
+
+    return `<div class="ticket ${cls}">
+      <div class="thumb">${t.frameData ? `<img src="${t.frameData}">` : '<span style="font:600 10.5px var(--mono);color:var(--dim);">MANUAL</span>'}</div>
+      <div>
+        <div class="t-id">TICKET #${t.id} // ${t.recordId}</div>
+        <div class="t-name">${t.recordName}</div>
+        <div class="t-note">${t.recordNote}</div>
+        ${scoreBlock}
+      </div>
+      <div>${actionHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+async function decide(ticketId, verdict) {
+  const blindMode = document.getElementById('blindToggle').checked;
+  const dutyNote = document.getElementById('note-' + ticketId)?.value || '';
+  await fetch('/api/duty/decide', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ticketId, verdict, blindMode, dutyNote })
+  });
+  loadQueue();
+}
+
+loadQueue();
+setInterval(loadQueue, 2500);
+</script>
+</body>
+</html>

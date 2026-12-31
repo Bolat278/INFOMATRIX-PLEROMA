@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pleroma — AI Evaluation &amp; Audit</title>
+<style>
+  :root {
+    --bg: #0a0c0e;
+    --surface: #101317;
+    --border: #1f252d;
+    --text: #eef2f6;
+    --muted: #7a8694;
+    --dim: #4c5663;
+    --ok: #38d9a9;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --mono: "JetBrains Mono", Consolas, "Cascadia Code", ui-monospace, monospace;
+    --sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font: 13.5px/1.45 var(--sans); font-variant-numeric: tabular-nums;
+    min-height: 100vh; -webkit-font-smoothing: antialiased;
+  }
+  header {
+    height: 46px; background: #0d1014; border-bottom: 1px solid var(--border);
+    padding: 0 20px; display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand-wrap { display: flex; align-items: center; gap: 12px; }
+  .mark { width: 14px; height: 14px; border: 1.5px solid var(--text); position: relative; }
+  .mark::after { content: ""; position: absolute; inset: 3px; background: var(--text); }
+  .brand { font: 700 12px/1 var(--mono); letter-spacing: 0.16em; }
+  .sys-pill { display: inline-flex; align-items: center; gap: 6px; font: 600 10.5px/1 var(--mono); letter-spacing: 0.1em; color: var(--muted); border-left: 1px solid var(--border); padding-left: 12px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+  nav { display: flex; height: 46px; }
+  nav a {
+    display: inline-flex; align-items: center; padding: 0 16px; height: 46px;
+    text-decoration: none; font: 600 11.5px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 2px solid transparent;
+  }
+  nav a:hover { color: var(--text); }
+  nav a.active { color: var(--text); border-bottom-color: var(--text); }
+
+  main { max-width: 1240px; margin: 0 auto; padding: 26px 24px 48px; }
+  .label { font: 600 10.5px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 6px 0 18px 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+
+  .kpis {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border: 1px solid var(--border); background: var(--surface);
+    margin-bottom: 24px;
+  }
+  @media (max-width: 820px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi { padding: 18px 20px; border-right: 1px solid var(--border); }
+  .kpi:last-child { border-right: 0; }
+  .kpi .num { font: 700 30px/1 var(--mono); color: var(--text); letter-spacing: -0.03em; }
+  .kpi .num.ok { color: var(--ok); }
+  .kpi .num.warn { color: var(--warn); }
+  .kpi .lbl { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+
+  .section {
+    background: var(--surface); border: 1px solid var(--border); margin-bottom: 22px;
+  }
+  .section-head {
+    padding: 12px 18px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    background: #0d1014;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; font: 600 10.5px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border); padding: 11px 16px;
+  }
+  td {
+    padding: 10px 16px; border-bottom: 1px solid #171c22;
+    font: 500 12px/1.4 var(--mono); color: #cfd8e3;
+  }
+  tr:last-child td { border-bottom: 0; }
+  .st { display: inline-block; padding: 2px 6px; font-size: 10.5px; font-weight: 700; border: 1px solid var(--border); }
+  .st.ok { color: var(--ok); border-color: rgba(56,217,169,0.35); }
+  .st.warn { color: var(--warn); border-color: rgba(245,158,11,0.35); }
+  .st.err { color: var(--err); border-color: rgba(239,68,68,0.4); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-wrap">
+    <div class="mark"></div>
+    <span class="brand">PLEROMA // EVAL</span>
+    <span class="sys-pill"><span class="dot"></span>200-FRAME BENCHMARK</span>
+  </div>
+  <nav>
+    <a href="/">01 / HUD</a>
+    <a href="/duty">02 / Second Sight</a>
+    <a href="/eval" class="active">03 / Eval &amp; Audit</a>
+  </nav>
+</header>
+
+<main>
+  <div class="label">INFOMATRIX 2027 · A1.1.4 &amp; A1.5.1 · Stratified 80/20 Holdout</div>
+  <h1>Оценка качества локального ИИ и журнал аудита SQLite</h1>
+
+  <div id="benchSummary" class="kpis"></div>
+
+  <div class="section">
+    <div class="section-head">
+      <span class="label">Holdout Comparison (40 Unseen RU/KZ Frames)</span>
+      <span class="label" style="color:var(--dim);">RAW OCR VS. ML QUALITY GATE</span>
+    </div>
+    <table id="cmpTable"></table>
+  </div>
+
+  <div class="section">
+    <div class="section-head">
+      <span class="label">Live SQLite Audit Ledger (audit_log)</span>
+      <span class="label" style="color:var(--dim);">AUTO-REFRESH 3S</span>
+    </div>
+    <table>
+      <thead><tr><th>UTC</th><th>Actor</th><th>Action</th><th>Target</th><th>Outcome</th><th>Telemetry</th></tr></thead>
+      <tbody id="auditBody"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+function badgeClass(o) {
+  if (/OK|FOUND|CONFIRMED/.test(o)) return 'ok';
+  if (/BLOCKED|REJECTED/.test(o)) return 'err';
+  return 'warn';
+}
+
+async function loadAll() {
+  try {
+    const b = await (await fetch('/api/benchmark')).json();
+    const g = b.mlQualityGate;
+    const raw = b.ocrComparisonHoldout.rawOcrWithoutGate;
+    const gated = b.ocrComparisonHoldout.pleromaWithQualityGate;
+    const sec = b.securityPromptInjection;
+
+    document.getElementById('benchSummary').innerHTML = `
+      <div class="kpi"><div class="num ok">${(g.f1 * 100).toFixed(1)}%</div><div class="lbl">ML Quality Gate F1<br>${g.algorithm} · holdout 40</div></div>
+      <div class="kpi"><div class="num ok">${(gated.exactMatchRateOnPassed * 100).toFixed(1)}%</div><div class="lbl">OCR Exact Match (Passed)<br>vs ${(raw.exactMatchRate * 100).toFixed(1)}% raw without gate</div></div>
+      <div class="kpi"><div class="num">−${gated.latencyReductionPct}%</div><div class="lbl">Median Latency Drop<br>${raw.medianLatencyMs} ms → ${gated.medianLatencyMs} ms</div></div>
+      <div class="kpi"><div class="num warn">${(sec.blockRate * 100).toFixed(0)}%</div><div class="lbl">Prompt-Injection Blocked<br>${sec.blockedCount} / ${sec.testedPayloads} adversarial cards</div></div>
+    `;
+
+    document.getElementById('cmpTable').innerHTML = `
+      <thead><tr><th>Pipeline Mode</th><th>Exact Match</th><th>Wrong DB Opens</th><th>p50 Latency</th><th>p95 Latency</th></tr></thead>
+      <tbody>
+        <tr><td>Raw Neural OCR (No Quality Gate)</td><td>${raw.exactMatchCount} / 40 (${(raw.exactMatchRate*100).toFixed(1)}%)</td><td>${raw.wrongIdOpens}</td><td>${raw.medianLatencyMs} ms</td><td>${raw.p95LatencyMs} ms</td></tr>
+        <tr><td style="color:var(--ok);">Pleroma (ML Gate + Neural OCR)</td><td style="color:var(--ok);">${gated.exactMatchOnPassed} / ${gated.framesPassedToOcr} (${(gated.exactMatchRateOnPassed*100).toFixed(1)}%) · ${gated.poorFramesBlockedBeforeDb} blocked</td><td style="color:var(--ok);">${gated.wrongIdOpens}</td><td style="color:var(--ok);">${gated.medianLatencyMs} ms</td><td>${gated.p95LatencyMs} ms</td></tr>
+      </tbody>
+    `;
+  } catch {
+    document.getElementById('benchSummary').innerHTML = '<div class="kpi">Run npm run benchmark first</div>';
+  }
+
+  const a = await (await fetch('/api/audit')).json();
+  document.getElementById('auditBody').innerHTML = (a.entries || []).map(e => `
+    <tr>
+      <td style="color:var(--muted);">${e.ts.slice(11, 19)}</td>
+      <td>${e.actor}</td>
+      <td>${e.action}</td>
+      <td style="color:var(--text);">${e.target_id || '—'}</td>
+      <td><span class="st ${badgeClass(e.outcome)}">${e.outcome}</span></td>
+      <td style="color:var(--muted);">${e.details || ''}</td>
+    </tr>
+  `).join('');
+}
+loadAll();
+setInterval(loadAll, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+# Material library for Pleroma_Concept
+newmtl Frame
+Ka 0.0535 0.0616 0.0702
+Kd 0.2676 0.3081 0.3511
+Ks 0.3000 0.3000 0.3000
+Ns 64.0
+d 1.0000
+illum 2
+
+newmtl Lens
+Ka 0.0962 0.1586 0.1723
+Kd 0.4812 0.7928 0.8613
+Ks 0.3000 0.3000 0.3000
+Ns 64.0
+d 0.2500
+illum 2
+
+newmtl Optics
+Ka 0.0512 0.1755 0.1858
+Kd 0.2562 0.8774 0.9288
+Ks 0.3000 0.3000 0.3000
+Ns 64.0
+d 1.0000
+illum 2

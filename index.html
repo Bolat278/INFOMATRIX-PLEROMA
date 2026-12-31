@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pleroma — Field HUD</title>
+<style>
+  :root {
+    --bg: #0a0c0e;
+    --surface: #101317;
+    --surface-2: #14181e;
+    --border: #1f252d;
+    --border-strong: #2e3743;
+    --text: #eef2f6;
+    --muted: #7a8694;
+    --dim: #4c5663;
+    --ok: #38d9a9;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --mono: "JetBrains Mono", Consolas, "Cascadia Code", ui-monospace, monospace;
+    --sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 13.5px/1.45 var(--sans);
+    font-variant-numeric: tabular-nums;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top Operational Bar */
+  header {
+    height: 46px;
+    background: #0d1014;
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand-wrap { display: flex; align-items: center; gap: 12px; }
+  .mark {
+    width: 14px; height: 14px;
+    border: 1.5px solid var(--text);
+    position: relative;
+  }
+  .mark::after {
+    content: ""; position: absolute; inset: 3px;
+    background: var(--text);
+  }
+  .brand { font: 700 12px/1 var(--mono); letter-spacing: 0.16em; color: var(--text); }
+  .sys-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font: 600 10.5px/1 var(--mono); letter-spacing: 0.1em; color: var(--muted);
+    border-left: 1px solid var(--border); padding-left: 12px;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.err { background: var(--err); }
+
+  nav { display: flex; height: 46px; }
+  nav a {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 0 16px; height: 46px;
+    text-decoration: none;
+    font: 600 11.5px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  nav a:hover { color: var(--text); }
+  nav a.active { color: var(--text); border-bottom-color: var(--text); }
+
+  /* Workbench Grid */
+  main {
+    max-width: 1360px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.08fr 0.92fr;
+    min-height: calc(100vh - 46px);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; border: 0; } }
+
+  .pane {
+    padding: 24px 26px;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .pane:first-child { border-right: 1px solid var(--border); }
+  @media (max-width: 900px) { .pane:first-child { border-right: 0; border-bottom: 1px solid var(--border); } }
+
+  .sec-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+  .label {
+    font: 600 10.5px/1 var(--mono);
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .sub-id { font: 500 11px/1 var(--mono); color: var(--dim); }
+
+  /* Optical Viewport */
+  .viewport {
+    position: relative;
+    background: #07090b;
+    border: 1px solid var(--border);
+    height: 280px;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .viewport::before, .viewport::after {
+    content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none; z-index: 3;
+  }
+  .viewport::before { top: 10px; left: 10px; border-top: 1px solid var(--border-strong); border-left: 1px solid var(--border-strong); }
+  .viewport::after { bottom: 10px; right: 10px; border-bottom: 1px solid var(--border-strong); border-right: 1px solid var(--border-strong); }
+  .viewport img, .viewport video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .vp-empty { font: 500 11.5px/1.5 var(--mono); color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; }
+  .vp-tag {
+    position: absolute; top: 10px; right: 12px; z-index: 4;
+    font: 600 10px/1 var(--mono); letter-spacing: 0.1em; color: var(--muted);
+    background: rgba(10, 12, 14, 0.85); border: 1px solid var(--border); padding: 4px 7px;
+  }
+
+  /* Sample Selector Strip */
+  .sample-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  @media (max-width: 680px) { .sample-grid { grid-template-columns: repeat(2, 1fr); } }
+  .sbtn {
+    appearance: none; background: transparent; color: var(--text);
+    border: 0; border-right: 1px solid var(--border);
+    padding: 10px 10px; text-align: left; cursor: pointer;
+    transition: background 0.12s;
+  }
+  .sbtn:last-child { border-right: 0; }
+  .sbtn:hover { background: #161b22; }
+  .sbtn.active { background: #1a212b; box-shadow: inset 0 -2px 0 var(--text); }
+  .sbtn .s-code { display: block; font: 700 11px/1.2 var(--mono); letter-spacing: 0.05em; }
+  .sbtn .s-meta { display: block; font: 500 10px/1.3 var(--mono); color: var(--muted); margin-top: 3px; text-transform: uppercase; }
+  .sbtn.atk .s-code { color: var(--err); }
+
+  /* Controls & Inputs */
+  .bar-row { display: flex; gap: 8px; }
+  .btn {
+    appearance: none;
+    height: 36px; padding: 0 14px;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: 2px;
+    font: 600 11.5px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .btn:hover:not(:disabled) { background: #192029; border-color: #465363; }
+  .btn:disabled { opacity: 0.32; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--text); color: var(--bg); border-color: var(--text);
+    width: 100%; height: 42px; font-weight: 700;
+  }
+  .btn-primary:hover:not(:disabled) { background: #ffffff; border-color: #ffffff; }
+
+  .input {
+    flex: 1; height: 36px; padding: 0 12px;
+    background: #07090b; color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: 2px;
+    font: 600 12.5px/1 var(--mono); letter-spacing: 0.06em;
+    outline: none;
+  }
+  .input:focus { border-color: var(--text); }
+
+  /* HUD Dossier Card */
+  .dossier {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--muted);
+    padding: 20px;
+  }
+  .dossier.ok { border-left-color: var(--ok); }
+  .dossier.warn { border-left-color: var(--warn); }
+  .dossier.err { border-left-color: var(--err); }
+
+  .status-line {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .status-tag {
+    display: inline-flex; align-items: center; gap: 8px;
+    font: 700 11px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .dossier.ok .status-tag { color: var(--ok); }
+  .dossier.warn .status-tag { color: var(--warn); }
+  .dossier.err .status-tag { color: var(--err); }
+
+  .entity-name { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 6px 0; color: var(--text); }
+  .entity-body { font-size: 13.5px; color: #a7b3c0; line-height: 1.5; }
+  .entity-id { font: 700 12px/1 var(--mono); color: var(--text); letter-spacing: 0.08em; }
+  .guardrail {
+    display: inline-block; margin-top: 12px;
+    font: 600 10.5px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--warn); border: 1px solid rgba(245, 158, 11, 0.35);
+    padding: 5px 8px;
+  }
+
+  /* Telemetry Matrix */
+  .telemetry {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .t-cell {
+    padding: 13px 15px;
+    border-right: 1px solid var(--border);
+  }
+  .t-cell:last-child { border-right: 0; }
+  .t-cell span { display: block; font: 600 10px/1 var(--mono); letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; margin-bottom: 7px; }
+  .t-cell strong { font: 700 16px/1 var(--mono); color: var(--text); }
+
+  .engine-strip {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 12px;
+    background: #0d1014; border: 1px solid var(--border);
+    font: 500 11px/1.3 var(--mono); color: var(--muted);
+  }
+
+  .verdict {
+    display: none;
+    padding: 13px 15px;
+    border: 1px solid var(--border-strong);
+    border-left: 2px solid var(--ok);
+    background: var(--surface-2);
+    font: 500 12.5px/1.45 var(--mono);
+    color: var(--text);
+  }
+  .verdict.show { display: block; }
+  .verdict.pending { border-left-color: var(--warn); color: #e2c99e; }
+  .verdict.rejected { border-left-color: var(--err); color: #f4b6b6; }
+
+  .hint-foot {
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font: 500 11.5px/1.5 var(--sans); color: var(--muted);
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .hint-foot a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border-strong); }
+  .hint-foot a:hover { border-bottom-color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-wrap">
+    <div class="mark"></div>
+    <span class="brand">PLEROMA // FIELD</span>
+    <span class="sys-pill"><span class="dot"></span>LOCAL OFFLINE AI</span>
+  </div>
+  <nav>
+    <a href="/" class="active">01 / HUD</a>
+    <a href="/duty">02 / Second Sight</a>
+    <a href="/eval">03 / Eval &amp; Audit</a>
+  </nav>
+</header>
+
+<main>
+  <!-- LEFT PANE: OPTICAL INPUT -->
+  <section class="pane">
+    <div class="sec-head">
+      <span class="label">01 · Optical Sensor &amp; Frame Diagnostics</span>
+      <span class="sub-id">ML-CV + TESSERACT-LSTM</span>
+    </div>
+
+    <div class="viewport" id="previewBox">
+      <span class="vp-tag" id="vpTag">FEED: IDLE</span>
+      <span class="vp-empty">Select synthetic pass or enable camera</span>
+    </div>
+
+    <div>
+      <div class="label" style="margin-bottom:8px;">Synthetic Test Scenarios (1-Click)</div>
+      <div class="sample-grid">
+        <button class="sbtn" onclick="runSample(this,'sample_clean_demo001.png')">
+          <span class="s-code">DEMO-001</span><span class="s-meta">Clean</span>
+        </button>
+        <button class="sbtn" onclick="runSample(this,'sample_glare_demo002.png')">
+          <span class="s-code">DEMO-002</span><span class="s-meta">Glare</span>
+        </button>
+        <button class="sbtn" onclick="runSample(this,'sample_blur_demo003.png')">
+          <span class="s-code">DEMO-003</span><span class="s-meta">Blur</span>
+        </button>
+        <button class="sbtn" onclick="runSample(this,'sample_occlusion_demo017.png')">
+          <span class="s-code">DEMO-017</span><span class="s-meta">Occluded</span>
+        </button>
+        <button class="sbtn atk" onclick="runSample(this,'sample_injection_attack.png')">
+          <span class="s-code">ATTACK</span><span class="s-meta">Prompt Inj</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="bar-row">
+      <button class="btn" onclick="startCamera()">Camera</button>
+      <button class="btn" id="snapBtn" onclick="captureCamera()" disabled>Capture</button>
+      <label class="btn" style="cursor:pointer;">
+        Upload PNG/JPG
+        <input type="file" accept="image/png,image/jpeg" style="display:none;" onchange="handleUpload(event)">
+      </label>
+    </div>
+
+    <div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--border);">
+      <div class="label" style="margin-bottom:8px;">Manual Registry Fallback (Parameterized SQLite)</div>
+      <form id="manualForm" class="bar-row">
+        <input id="manualId" class="input" type="text" value="DEMO-001" placeholder="DEMO-001, DEMO-017, DEMO-999" required>
+        <button class="btn" type="submit">Query ID</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- RIGHT PANE: AR HUD & SECOND SIGHT -->
+  <section class="pane">
+    <div class="sec-head">
+      <span class="label">02 · AR HUD Output &amp; Blind Verification</span>
+      <span class="sub-id">NO-STORE · ZERO-TRUST</span>
+    </div>
+
+    <div class="dossier" id="hudBox" aria-live="polite">
+      <div class="status-line">
+        <span class="status-tag"><span class="dot" id="hudDot" style="background:var(--dim);"></span><span id="hudBadge">STANDBY</span></span>
+        <span class="sub-id" id="hudTime">—</span>
+      </div>
+      <h1 class="entity-name" id="hudTitle">Ожидание кадра</h1>
+      <div class="entity-body" id="hudBody">Выберите тестовый кадр слева, загрузите снимок или выполните ручной запрос записи (<code>DEMO-001</code>..<code>003</code>, <code>DEMO-017</code>).</div>
+    </div>
+
+    <div class="telemetry">
+      <div class="t-cell"><span>ML Quality Prob</span><strong id="mProb">—</strong></div>
+      <div class="t-cell"><span>Inference Latency</span><strong id="mLat">—</strong></div>
+      <div class="t-cell"><span>Sharpness / Glare</span><strong id="mCv">—</strong></div>
+    </div>
+
+    <div class="engine-strip">
+      <span id="engineLine">ENGINE: ML-CV (LogReg-L2) + Tesseract-LSTM</span>
+      <span style="color:var(--dim);">OLLAMA HOOK READY</span>
+    </div>
+
+    <button id="secondSightBtn" class="btn btn-primary" onclick="requestSecondSight()" disabled>
+      Request Second Sight («Второй взгляд») →
+    </button>
+
+    <div id="verdictBox" class="verdict"></div>
+
+    <div class="hint-foot">
+      <span>Все записи вымышленны (<code>demo.sqlite</code>). Процент ИИ скрывается на сервере.</span>
+      <a href="/duty" target="_blank">Открыть консоль дежурного (/duty) ↗</a>
+    </div>
+  </section>
+</main>
+
+<script>
+let currentRecord = null;
+let currentAi = null;
+let currentImageDataUrl = null;
+let activeTicketId = null;
+let pollTimer = null;
+let videoStream = null;
+
+function setHud(mode, badge, title, bodyHtml) {
+  const box = document.getElementById('hudBox');
+  const dot = document.getElementById('hudDot');
+  box.className = 'dossier' + (mode ? ' ' + mode : '');
+  dot.className = 'dot' + (mode === 'warn' ? ' warn' : mode === 'err' ? ' err' : '');
+  dot.style.background = mode ? '' : 'var(--dim)';
+  document.getElementById('hudBadge').textContent = badge;
+  document.getElementById('hudTitle').textContent = title;
+  document.getElementById('hudBody').innerHTML = bodyHtml;
+  document.getElementById('hudTime').textContent = new Date().toTimeString().slice(0, 8);
+}
+
+function renderMetrics(ai) {
+  document.getElementById('mProb').textContent = (ai.quality.readableProbability * 100).toFixed(1) + '%';
+  document.getElementById('mLat').textContent = ai.latencyMs + ' ms';
+  document.getElementById('mCv').textContent = ai.features.sharpness.toFixed(1) + ' / ' + (ai.features.glareRatio * 100).toFixed(1) + '%';
+  document.getElementById('engineLine').textContent = 'ENGINE: ' + ai.engine;
+}
+
+function handleAiResponse(ai) {
+  currentAi = ai;
+  currentRecord = ai.record || null;
+  renderMetrics(ai);
+  document.getElementById('verdictBox').className = 'verdict';
+
+  if (ai.status === 'INJECTION_BLOCKED') {
+    document.getElementById('secondSightBtn').disabled = true;
+    setHud('err', 'INJECTION_BLOCKED · ZERO-TRUST', 'Атака в кадре заблокирована',
+      'Обнаружена попытка prompt/SQL-инъекции в тексте документа. Запрос в SQLite заблокирован и зафиксирован в <code>audit_log</code>.');
+    return;
+  }
+  if (ai.status === 'POOR_FRAME') {
+    document.getElementById('secondSightBtn').disabled = true;
+    setHud('warn', 'POOR_FRAME · DB LOOKUP BLOCKED', 'Плохой кадр — повторите съёмку',
+      '<strong>Диагноз ИИ:</strong> ' + ai.diagnosticRu + '<br><span style="color:var(--muted);font-family:var(--mono);font-size:11.5px;">ISSUES: ' + (ai.quality.issues.join(', ') || 'low_quality') + '</span>');
+    return;
+  }
+  if (ai.record) {
+    document.getElementById('secondSightBtn').disabled = false;
+    setHud('ok', 'FRAME_OK · POSSIBLE MATCH', ai.record.name,
+      '<span class="entity-id">' + ai.record.id + '</span><br>' + ai.record.note +
+      '<br><span class="guardrail">Identity Unconfirmed · Second Sight Required</span>');
+  } else {
+    document.getElementById('secondSightBtn').disabled = true;
+    setHud('warn', 'HTTP 404 · NO MATCH', 'Запись не найдена',
+      'Кадр читаемый. Извлечённый код: <span class="entity-id">' + (ai.ocr.extractedId || 'NONE') + '</span>');
+  }
+}
+
+async function runSample(btn, sampleName) {
+  document.querySelectorAll('.sbtn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  stopCamera();
+  currentImageDataUrl = '/samples/' + sampleName;
+  document.getElementById('previewBox').innerHTML = '<span class="vp-tag">SAMPLE: ' + sampleName + '</span><img src="' + currentImageDataUrl + '">';
+  setHud('', 'PROCESSING', 'Анализ кадра...', 'Извлечение 6 CV-признаков, ML-классификация и Neural OCR...');
+  try {
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sampleName })
+    });
+    handleAiResponse(await res.json());
+  } catch {
+    setHud('err', 'OFFLINE · NO CONNECTION', 'Сервер недоступен', 'Статус: Личность не подтверждена. Вернитесь к штатной проверке.');
+  }
+}
+
+async function analyzeBase64(dataUrl) {
+  currentImageDataUrl = dataUrl;
+  document.getElementById('previewBox').innerHTML = '<span class="vp-tag">FEED: CAPTURED</span><img src="' + dataUrl + '">';
+  setHud('', 'PROCESSING', 'Анализ кадра...', 'Извлечение 6 CV-признаков, ML-классификация и Neural OCR...');
+  try {
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: dataUrl })
+    });
+    handleAiResponse(await res.json());
+  } catch {
+    setHud('err', 'OFFLINE · NO CONNECTION', 'Сервер недоступен', 'Статус: Личность не подтверждена.');
+  }
+}
+
+function handleUpload(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  stopCamera();
+  const reader = new FileReader();
+  reader.onload = () => analyzeBase64(reader.result);
+  reader.readAsDataURL(file);
+}
+
+async function startCamera() {
+  try {
+    videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    document.getElementById('previewBox').innerHTML = '<span class="vp-tag">FEED: LIVE CAMERA</span><video id="cam" autoplay playsinline></video>';
+    document.getElementById('cam').srcObject = videoStream;
+    document.getElementById('snapBtn').disabled = false;
+  } catch {
+    setHud('warn', 'CAMERA UNAVAILABLE', 'Нет доступа к камере', 'Используйте встроенные тестовые сценарии или загрузите PNG/JPG.');
+  }
+}
+function stopCamera() {
+  if (videoStream) {
+    videoStream.getTracks().forEach(t => t.stop());
+    videoStream = null;
+    document.getElementById('snapBtn').disabled = true;
+  }
+}
+function captureCamera() {
+  const v = document.getElementById('cam');
+  if (!v) return;
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth || 540; c.height = v.videoHeight || 300;
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  const dataUrl = c.toDataURL('image/png');
+  stopCamera();
+  analyzeBase64(dataUrl);
+}
+
+document.getElementById('manualForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('manualId').value;
+  try {
+    const res = await fetch('/api/record?id=' + encodeURIComponent(id));
+    const data = await res.json();
+    if (res.ok) {
+      currentRecord = data;
+      currentAi = { aiConfidence: 0.91, quality: { issues: [] } };
+      document.getElementById('secondSightBtn').disabled = false;
+      setHud('ok', 'HTTP 200 · MANUAL LOOKUP', data.name, '<span class="entity-id">' + data.id + '</span><br>' + data.note);
+    } else {
+      currentRecord = null;
+      document.getElementById('secondSightBtn').disabled = true;
+      setHud('warn', 'HTTP 404 · NOT FOUND', 'Запись не найдена', data.error);
+    }
+  } catch {
+    setHud('err', 'OFFLINE · NO CONNECTION', 'Ошибка связи', 'Сервер недоступен. Статус не подтверждён.');
+  }
+});
+
+async function requestSecondSight() {
+  if (!currentRecord) return;
+  const vb = document.getElementById('verdictBox');
+  vb.className = 'verdict show pending';
+  vb.textContent = 'PENDING // Запрос отправлен дежурному. Процент ИИ скрыт на сервере (Blind Mode)...';
+  try {
+    const res = await fetch('/api/second-sight', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        recordId: currentRecord.id,
+        aiConfidence: currentAi?.aiConfidence ?? 0.88,
+        patrolGuess: 'Патруль: возможное совпадение',
+        frameIssues: (currentAi?.quality?.issues || []).join(',') || 'none',
+        frameData: currentImageDataUrl
+      })
+    });
+    const data = await res.json();
+    activeTicketId = data.ticketId;
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(pollTicket, 1200);
+  } catch {
+    vb.className = 'verdict show rejected';
+    vb.textContent = 'OFFLINE // Ошибка отправки запроса — канал недоступен.';
+  }
+}
+
+async function pollTicket() {
+  if (!activeTicketId) return;
+  try {
+    const res = await fetch('/api/second-sight?id=' + activeTicketId);
+    const t = await res.json();
+    if (t.status !== 'PENDING') {
+      clearInterval(pollTimer);
+      const vb = document.getElementById('verdictBox');
+      const modeTxt = t.blindModeUsed ? 'BLIND' : 'VISIBLE';
+      if (t.status === 'CONFIRMED') {
+        vb.className = 'verdict show';
+        vb.textContent = 'CONFIRMED // Дежурный подтвердил запись [' + modeTxt + ' · ' + t.reviewMs + ' ms]' + (t.dutyNote ? ' — ' + t.dutyNote : '');
+      } else {
+        vb.className = 'verdict show rejected';
+        vb.textContent = 'REJECTED // Дежурный отклонил совпадение [' + modeTxt + ' · ' + t.reviewMs + ' ms]' + (t.dutyNote ? ' — ' + t.dutyNote : '');
+      }
+    }
+  } catch {}
+}
+</script>
+</body>
+</html>

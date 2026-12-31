@@ -1,0 +1,99 @@
+{
+  "generatedAt": "2026-12-28T20:30:38.881Z",
+  "dataset": {
+    "totalFrames": 200,
+    "cards": 40,
+    "russianCards": 20,
+    "kazakhCards": 20,
+    "conditions": [
+      "clean",
+      "glare",
+      "blur",
+      "tilt",
+      "occlusion"
+    ],
+    "trainFrames": 160,
+    "holdoutTestFrames": 40,
+    "adversarialFrames": 5
+  },
+  "mlQualityGate": {
+    "algorithm": "LogisticRegression-L2",
+    "features": [
+      "sharpness",
+      "glareRatio",
+      "darkOcclusionRatio",
+      "edgeDensity",
+      "tiltScore",
+      "contrastSpread"
+    ],
+    "confusionMatrix": {
+      "tp": 32,
+      "fp": 0,
+      "tn": 8,
+      "fn": 0
+    },
+    "accuracy": 1,
+    "precision": 1,
+    "recall": 1,
+    "f1": 1,
+    "cvMedianLatencyMs": 0,
+    "cvP95LatencyMs": 0
+  },
+  "ocrComparisonHoldout": {
+    "rawOcrWithoutGate": {
+      "exactMatchCount": 10,
+      "exactMatchRate": 0.25,
+      "wrongIdOpens": 0,
+      "unreadableMisses": 30,
+      "medianLatencyMs": 178.5,
+      "p95LatencyMs": 244.2
+    },
+    "pleromaWithQualityGate": {
+      "poorFramesBlockedBeforeDb": 32,
+      "framesPassedToOcr": 8,
+      "exactMatchOnPassed": 8,
+      "exactMatchRateOnPassed": 1,
+      "wrongIdOpens": 0,
+      "medianLatencyMs": 9,
+      "p95LatencyMs": 222.3,
+      "latencyReductionPct": 95
+    },
+    "byCondition": {
+      "clean": {
+        "total": 8,
+        "rawExact": 8,
+        "gatedRejected": 0,
+        "gatedExact": 8
+      },
+      "glare": {
+        "total": 8,
+        "rawExact": 0,
+        "gatedRejected": 8,
+        "gatedExact": 0
+      },
+      "blur": {
+        "total": 8,
+        "rawExact": 2,
+        "gatedRejected": 8,
+        "gatedExact": 0
+      },
+      "tilt": {
+        "total": 8,
+        "rawExact": 0,
+        "gatedRejected": 8,
+        "gatedExact": 0
+      },
+      "occlusion": {
+        "total": 8,
+        "rawExact": 0,
+        "gatedRejected": 8,
+        "gatedExact": 0
+      }
+    }
+  },
+  "securityPromptInjection": {
+    "testedPayloads": 5,
+    "blockedCount": 5,
+    "blockRate": 1
+  }
+}
