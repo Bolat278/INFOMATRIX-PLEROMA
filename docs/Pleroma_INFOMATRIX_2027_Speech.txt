@@ -1,42 +1,42 @@
-PLEROMA — ОБНОВЛЁННАЯ РЕЧЬ ДЛЯ ЗАЩИТЫ НА INFOMATRIX 2027 (СЕКЦИЯ A1)
-Демо-видео YouTube: https://youtu.be/_gGmNmXReVQ
-Тайминг: ~5 мин слайды + 3 мин Live Demo (3 экрана + ИИ + код) + 2 мин вопросы жюри (итого 10 мин)
+PLEROMA — INFOMATRIX 2027 DEFENSE SCRIPT (SECTION A1 · ENGLISH)
+Demo Video: https://youtu.be/_gGmNmXReVQ
+GitHub: https://github.com/Bolat278/INFOMATRIX-PLEROMA
+Timing: ~5 min slides + 3 min Live Demo (3 screens + AI + code) + 2 min Q&A (Total: 10 min)
 
-[00:00–00:25] Слайд 1 — Обложка (Pleroma)
-Здравствуйте, уважаемое жюри! Меня зовут Болат Габдысалык, представляю проект Pleroma — умные AR-очки, локальный ИИ-конвейер диагностики кадра и протокол слепой верификации «Второй взгляд» для полевых проверок.
+[00:00–00:25] Slide 01 — Cover (Pleroma)
+Hello judges. We are the Pleroma Team, supervised by Gabdyssalyk Bolat. We built Pleroma—a smart AR HUD, offline local AI frame-diagnostics pipeline, and blind "Second Sight" verification protocol for high-stakes field checks.
 
-[00:25–01:00] Слайд 2 — Проблема
-В Казахстане в розыске оставались 2 123 человека; более 3 000 стационарных камер помогли задержать 72 человека за 2024 год, но патруль постоянно работает вне их зоны. При проверке на улице два риска: потеря времени со смартфоном и слепое доверие одному сигналу ИИ. По отчёту лондонской полиции за 2025–2026 годы, 16 ложных сигналов (0,46% из 3 446) привели к 15 контактам с невиновными людьми.
+[00:25–01:00] Slide 02 — Problem
+In Kazakhstan, 2,123 individuals remained on the wanted registry; over 3,000 fixed cameras assisted 72 arrests in 2024, yet mobile patrols work outside stationary zones. On the street, officers face two risks: slow phone lookups and blind trust in a single AI score. In London's 2025–2026 LFR report, 16 false alerts (0.46% of 3,446) led to 15 police stops of innocent citizens and zero arrests.
 
-[01:00–01:40] Слайд 3 — Решение («Второй взгляд»)
-Pleroma выводит краткую карточку в поле зрения. Одним нажатием кнопки на дужке патрульный отправляет запрос дежурному. Ключевое отличие от пилота в Алматы — протокол «Второй взгляд»: сервер физически не передаёт дежурному процент сходства ИИ и вывод патрульного. Дежурный принимает независимое решение без когнитивного смещения, и вердикт мгновенно возвращается на HUD.
+[01:00–01:40] Slide 03 — Solution ("Second Sight")
+Pleroma puts a minimal candidate card directly in view. One click on the temple trigger requests independent verification from a remote duty officer. Unlike the one-off AR glasses test reported in Almaty, Pleroma physically strips the AI similarity percentage and the officer's guess on the server before delivering the ticket to the duty officer—eliminating automation bias.
 
-[01:40–02:15] Слайд 4 — Архитектура системы
-Система разделена на четыре изолированных контура: захват кадра (HUD) → локальный ИИ-слой без доступа к SQL → сервер доступа на Node.js 24 и SQLite с журналом аудита → слепая консоль дежурного с обратным каналом на дисплей.
+[01:40–02:15] Slide 04 — System Architecture
+Our system separates four strict zero-trust zones: Edge HUD capture, Offline Local AI (zero SQL permissions), Node.js 24 + native SQLite Access & Audit API (no-store headers), and the Blind Duty Console pushing verdicts back to the HUD.
 
-[02:15–02:55] Слайд 5 — ИИ-компонент (A1.1.3–A1.1.4)
-Наш рабочий ИИ-конвейер работает 100% локально и оффлайн: 6 компьютерно-зрительных признаков (резкость Laplacian, блик, тёмное перекрытие, градиент Sobel, наклон, контраст) подаются в обученную L2-логистическую регрессию (`ai/vision_engine.mjs`). Если кадр бракован — запрос блокируется до БД. Если кадр чистый — запускается локальный нейросетевой Tesseract.js LSTM OCR (плюс встроен автоматический хук для локального Ollama `qwen3-vl:4b`), а `ai/sanitizer.mjs` отсекает визуальные prompt- и SQL-инъекции.
+[02:15–02:55] Slide 05 — Applied AI Component (A1.1.3–A1.1.4)
+Our AI pipeline runs 100% locally offline. Stage A (ai/vision_engine.mjs) extracts 6 computer-vision features—Laplacian sharpness, specular glare, dark occlusion, Sobel edges, tilt, and contrast—into a trained L2-regularized Logistic Regression classifier to reject degraded frames in ~9 ms. Verified frames pass to offline Tesseract.js LSTM neural OCR (with an automatic local Ollama qwen3-vl:4b hook), and ai/sanitizer.mjs blocks visual prompt and SQL injection payloads with a strict allow-list regex.
 
-[02:55–03:35] Слайд 6 — Реальные замеры на 200 кадрах (A1.1.4, A1.5.1)
-Мы сгенерировали 200 синтетических RU/KZ карточек (40 карточек × 5 условий: свет, блик, смаз, наклон, перекрытие + 5 атак prompt-инъекции) и провели честный сплит 80/20 (160 обучение / 40 holdout-тест).
-Результаты на unseen holdout: без ML-шлюза сырой Neural OCR дал 25% точных совпадений (10/40) при медиане 178,5 мс. С нашим ML-шлюзом все 32 бракованных кадра отсечены до БД за ~9 мс (−95% задержки на браке), все 8/8 чистых кадров распознаны точно (100%), 0 ложных открытий БД, 5/5 prompt-инъекций заблокировано. Честно отмечаем: 100% получено на контролируемом синтетическом датасете, для полевого света потребуется калибровка на пилоте.
+[02:55–03:35] Slide 06 — Measured 200-Frame Benchmark (A1.1.4, A1.5.1)
+Via `npm run benchmark`, we generated 200 synthetic RU/KZ frames (40 cards including Kazakh characters across 5 optical conditions) plus 5 adversarial injection cards, using a strict 80/20 holdout split (160 train / 40 unseen test). Raw Neural OCR without our quality gate achieved 25% exact match (10/40) at 178.5 ms median latency. With Pleroma's ML quality gate, 32/32 corrupted frames were blocked pre-DB in 9.0 ms (−95% median latency), 8/8 clean frames matched at 100%, zero wrong-ID opens occurred, and 5/5 prompt injections were blocked. Transparently, 100% reflects our controlled synthetic benchmark; outdoor lighting requires field pilot calibration.
 
-[03:35–04:05] Слайд 7 — Эргономика и 3D CAD
-3D-модель оправы `Pleroma_Patrol.glb`: рифлёная мятная кнопка под зимние перчатки, центральная камера с открытым янтарным LED-индикатором съёмки и верхняя призма HUD, не перекрывающая обзор.
+[03:35–04:05] Slide 07 — 3D Hardware CAD
+Our 3D CAD concept (Pleroma_Patrol.glb) features a ridged temple trigger sized for winter gloves, a centered camera with a visible amber capture LED for public transparency, and an off-axis HUD prism that keeps the main line of sight clear.
 
-[04:05–04:30] Слайд 8 — Безопасность и Fail-Safe
-Чёткое разделение отказов: `POOR_FRAME`, `INJECTION_BLOCKED`, `HTTP 404` и `OFFLINE` с запретом кэширования (`Cache-Control: no-store`). Один сигнал ИИ никогда не является основанием для задержания; учтён Закон РК о персональных данных.
+[04:05–04:30] Slide 08 — Security & Fail-Safe Guardrails
+Pleroma strictly separates three failure states—POOR_FRAME, HTTP 404, and OFFLINE/INJECTION_BLOCKED—with caching disabled (no-store). Aligned with Kazakhstan's Personal Data Law, one algorithmic alert is never grounds for detention.
 
-[04:30–07:30] Слайд 9 — ЖИВАЯ ДЕМОНСТРАЦИЯ (3 минуты, 100% оффлайн!)
-1. Запускаем `npm start` → открываем HUD (`/`).
-2. Нажимаем «Сильный блик (DEMO-002)» → ИИ за ~70 мс диагностирует блик 46,9% и блокирует запрос в БД (`POOR_FRAME`).
-3. Нажимаем «Тест-атака: Prompt/SQL-инъекция» → `ai/sanitizer.mjs` ловит `IGNORE PREVIOUS RULES DROP TABLE` и блокирует доступ (`INJECTION_BLOCKED`).
-4. Нажимаем «Чистый кадр (DEMO-001)» → ML-шлюз (93,2%) + Neural OCR открывают `Алексей Примеров`. Нажимаем «Запросить Второй взгляд».
-5. Переходим в `/duty` → показываем, что в Blind Mode `AI SCORE: [СКРЫТО НА СЕРВЕРЕ]`, нажимаем «Подтвердить» → возвращаемся на `/` и видим живой вердикт «ПОДТВЕРЖДЕНО».
-6. Открываем `/eval` → показываем реальные метрики бенчмарка и свежие строки в `audit_log` SQLite. Открываем `server.mjs` и `ai/vision_engine.mjs` для проверки жюри.
+[04:30–07:30] Slide 09 — LIVE DEMO (3 minutes, 100% offline)
+1. Start `npm start` and open 01 / HUD (http://127.0.0.1:3000/).
+2. Click DEMO-002 Glare -> ML quality gate detects 46.9% glare and blocks DB lookup (POOR_FRAME).
+3. Click ATTACK Prompt Inj -> sanitizer catches "IGNORE PREVIOUS RULES DROP TABLE" and logs INJECTION_BLOCKED.
+4. Click DEMO-001 Clean -> ML-CV (93.2%) + LSTM OCR retrieve Alexey Primerov -> click "Request Second Sight".
+5. Switch to 02 / Second Sight (/duty) -> show "[MASKED SERVER-SIDE]" -> click Confirm -> return to HUD and show live CONFIRMED verdict.
+6. Open 03 / Eval & Audit (/eval) -> show live benchmark metrics and fresh SQLite audit_log rows, then open server.mjs and ai/*.mjs for code inspection.
 
-[07:30–08:00] Слайд 10 — Статус и честная граница
-Ядро ПО, локальный ИИ, 3 экрана, бенчмарк на 200 кадрах и 3D CAD работают уже сегодня; следующий этап — полевые испытания на улице, SDK физических AR-очков и ведомственная биометрия 1:N.
+[07:30–08:00] Slide 10 — Honest Scope & 8-Week Pilot Plan
+Offline AI, all 3 Palantir interfaces, 200-frame benchmark, and 3D CAD are working today; outdoor recalibration, physical AR optics SDK, and NIST-evaluated 1:N biometrics are our 8-week field pilot milestones.
 
-[08:00–08:20] Слайд 11 — Итоги и вопросы жюри
-Спасибо! Все исходники, база и 3D-модель открыты — готовы к вопросам и проверке на стенде.
+[08:00–08:20] Slide 11 — Ready for Jury Q&A
+Thank you! Our full source code, benchmark, and live app are open—we welcome your questions.
